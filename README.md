@@ -145,22 +145,39 @@ brand-specific failure is diagnosable from a screenshot.
 ## Continue on another device
 
 This repo is the shared workspace — any phone/computer with GitHub
-access can pick up the work:
+access can pick up the work.
+
+**Easiest path — AntiGem app on the second phone (recommended):**
+open AntiGem there and clone this repo in its terminal:
 
 ```bash
 git clone https://github.com/kingkhan115/FocusLock.git
 cd FocusLock
 ```
 
-Build needs JDK 17 + Android SDK Platform 37 (see `app/build.gradle.kts`:
-compileSdk 37, AGP 9.5.1, Gradle wrapper included):
+AntiGem's built-in Linux environment already runs the full build —
+no Termux, no musl loader, no dpkg fights. Ask that phone's agent to
+set up the build (JDK 17 + Android SDK Platform 37, see
+`app/build.gradle.kts`: compileSdk 37, AGP 9.5.1, Gradle wrapper
+included) and run `./gradlew assembleDebug`.
+
+**Termux path (fixing a broken OpenCode install):**
+if `opencode` fails with `ld-musl-aarch64.so.1: No such file or
+directory`, the musl loader never downloaded (usually after an
+interrupted `dpkg` left python3 missing too). This repo ships a
+one-shot fixer that repairs dpkg, installs python3/curl/tar/git,
+fetches the loader from Alpine's official minirootfs, and verifies
+the binary:
 
 ```bash
-./gradlew assembleDebug
+curl -fsSL https://raw.githubusercontent.com/kingkhan115/FocusLock/main/scripts/fix-termux-opencode.sh | bash
 ```
 
-Or skip local SDK entirely: on GitHub open the repo → **Code → Codespaces
-→ Create codespace** — a full VS Code + JDK environment in the browser,
+Then re-run your OpenCode installer, after which `opencode` starts
+normally (logs at `~/.opencode/serve.log` if not).
+
+**No-install path:** on GitHub open the repo → **Code → Codespaces →
+Create codespace** — a full VS Code + JDK environment in the browser,
 works from a phone.
 
 After changes: `git add -A && git commit -m "..." && git push` — the
