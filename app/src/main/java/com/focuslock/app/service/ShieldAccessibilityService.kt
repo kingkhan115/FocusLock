@@ -84,9 +84,28 @@ class ShieldAccessibilityService : AccessibilityService() {
                 Store.callActive.collect { updateBlockTouchable() }
             }
             // Heartbeat: proves the service is actually alive (Settings shows it).
+            // It also backs up the own-icon state, because this service is the
+            // one component that is guaranteed to be running whenever the app
+            // matters: every 5 s it ends an overdue post-lock window, and once
+            // a minute it re-writes the disabled launcher entry so launchers
+            // with an aggressive icon cache drop a stale drawer icon.
             scope.launch {
+                var ticks = 0
                 while (true) {
                     Store.markShieldSeen()
+                    try {
+                        SessionManager.checkPostLockWindow(applicationContext)
+                        // Converge the own-icon state within 5 s in both
+                        // directions (session started or ended, OEM reset of
+                        // component state) and force a rewrite once a minute
+                        // for launchers that cache their drawer entries.
+                        SessionManager.reassertIcon(
+                            applicationContext, force = ticks % 12 == 0
+                        )
+                    } catch (t: Throwable) {
+                        com.focuslock.app.FocusLockApp.logError("heartbeat-icon", t)
+                    }
+                    ticks++
                     delay(5000)
                 }
             }

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -33,6 +31,7 @@ import com.focuslock.app.lockdown.SessionManager
 import com.focuslock.app.lockdown.Store
 import com.focuslock.app.R
 import com.focuslock.app.service.LockdownService
+import com.focuslock.app.ui.theme.FocusLockTheme
 import kotlinx.coroutines.delay
 
 /**
@@ -69,7 +68,7 @@ class LockActivity : ComponentActivity() {
         })
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            FocusLockTheme {
                 LockCountdown(
                     onExpired = { finish() }
                 )
@@ -136,7 +135,7 @@ private fun LockCountdown(onExpired: () -> Unit) {
             .fillMaxSize()
             .background(
                 androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(Color(0xFF3B1470), Color(0xFF0A0614), Color.Black)
+                    listOf(Color(0xFF101B36), Color(0xFF060A15), Color.Black)
                 )
             )
             .clickable(
@@ -154,14 +153,14 @@ private fun LockCountdown(onExpired: () -> Unit) {
         ) {
             Text(
                 text = LockdownService.formatDuration(remaining),
-                color = Color(0xFF757575),
+                color = Color(0xFF56617E),
                 fontSize = 18.sp,
                 fontFamily = FontFamily.Monospace,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = "Focus",
-                color = Color(0xFF424242),
+                color = Color(0xFF36415C),
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -170,7 +169,7 @@ private fun LockCountdown(onExpired: () -> Unit) {
                     R.string.lock_footer_emergency,
                     SessionManager.requiredWhitelistSize
                 ),
-                color = Color(0xFF424242),
+                color = Color(0xFF36415C),
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp)

@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FocusLock" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#0B0614</item>
+    <!-- Deep Orbit base theme: dark platform chrome, light system-bar icons,
+         transparent bars so the Compose aurora backdrop runs edge to edge. -->
+    <style name="Theme.FocusLock" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#080D1A</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#22D3EE</item>
     </style>
     <style name="Theme.FocusLock.Trampoline" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowBackground">@android:color/transparent</item>

@@ -84,7 +84,8 @@ object Store {
         uiLanguage.value = prefs.getString(KEY_UI_LANGUAGE, "hinglish") ?: "hinglish"
         codeOnboardingDone.value =
             prefs.getBoolean(KEY_CODE_ONBOARDING_DONE, false)
-        postLockHideUntil.value = prefs.getLong(KEY_POST_LOCK_HIDE, 0L)
+        postLockHideUntil.value =
+            IconRules.clampWindowEnd(prefs.getLong(KEY_POST_LOCK_HIDE, 0L), System.currentTimeMillis())
     }
 
     // ---------------------------------------------------------------- state
@@ -162,8 +163,11 @@ object Store {
     }
 
     fun setPostLockHideUntil(atMs: Long) {
-        prefs.edit().putLong(KEY_POST_LOCK_HIDE, atMs).apply()
-        postLockHideUntil.value = atMs
+        // Clamp: a corrupt value or a wall-clock jump must never hold the icon
+        // hostage for hours (that is the "app disappeared" failure mode).
+        val safe = IconRules.clampWindowEnd(atMs, System.currentTimeMillis())
+        prefs.edit().putLong(KEY_POST_LOCK_HIDE, safe).apply()
+        postLockHideUntil.value = safe
     }
 
     fun clearPostLockHide() {

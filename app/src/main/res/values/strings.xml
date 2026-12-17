@@ -230,6 +230,12 @@
     <string name="diag_icon_label">Focus launcher icon</string>
     <string name="diag_icon_hidden">hidden</string>
     <string name="diag_icon_visible">visible</string>
+    <string name="diag_icon_window">After a lock</string>
+    <string name="diag_icon_window_off">off</string>
+    <string name="diag_icon_window_left">icon stays hidden for %1$s more</string>
+    <string name="diag_icon_test">Test: hide icon for 4s</string>
+    <string name="diag_icon_restore">Restore icon now</string>
+    <string name="shortcut_hidden_reason">Focus is in a session</string>
     <string name="perm_autostart_title">Autostart / background allow</string>
     <string name="perm_autostart_note">On Xiaomi, Oppo, Vivo and similar phones, also allow Autostart + Background activity so timers survive. Samsung sideload installs: App info → ⋮ → Allow restricted settings (for Shield + notifications).</string>
     <string name="perm_exact_title">Exact timing for release</string>

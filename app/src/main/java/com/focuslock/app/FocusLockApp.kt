@@ -28,6 +28,16 @@ class FocusLockApp : Application() {
         super.onCreate()
         instance = this
         Store.init(this)
+        // Safety net for the drawer entry: whatever process this is, if no
+        // session and no post-lock window is active the icon must be visible,
+        // and if one is active it must be hidden. Covers crashes, OEM wipes
+        // of component state and installs upgraded from the activity-disabling
+        // builds. Never allowed to take the process down.
+        try {
+            com.focuslock.app.lockdown.SessionManager.enforceIconState(this)
+        } catch (t: Throwable) {
+            logError("app-onCreate-icon", t)
+        }
         previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             logError("CRASH ${thread.name}", error)

@@ -19,20 +19,59 @@ accounts.
 - Two big 3D buttons on the front page: **Phone Lock** (full lockdown) and
   **App Lock** (hide selected apps + FocusLock itself), with preset/custom
   timers (hours/minutes/seconds — any duration up to 7 days).
-- Nebula dark theme; the session countdown lives in the ongoing
-  notification, never as a floating overlay.
+- New **Deep Orbit** design system (v1.30): obsidian navy surfaces,
+  electric cyan/violet accents, glass gradient cards, premium buttons with
+  press animations, gloss and glow; the session countdown lives in the
+  ongoing notification, never as a floating overlay.
 - **Polling watchdog + cover screen**: a blocked app that reaches the
   foreground (icon tap, recents, split-screen, deep link) is covered and
   bounced home within ~200 ms.
-- **Own-icon hiding**: FocusLock's launcher icon disappears during a
-  session and returns on release.
+- **Own-icon hiding**: FocusLock's own drawer entry really disappears during a
+  session and for the 5-minute window after a full lockdown — the launcher
+  alias is declared `android:enabled="false"` in the manifest, which disables
+  Android 10+'s synthetic "hidden app → App info" entry; visible = explicit
+  runtime `ENABLED`, hidden = default/`DISABLED`. Verified against the
+  resolved launcher list on every write.
 - Reboot-safe, clock-tamper-resistant timers (exact alarm + monotonic clock).
 - On-device error log + diagnostics (Settings → Permissions) — no logcat needed.
+
+## UI redesign (v1.30)
+
+The whole UI was rebuilt around one centralized design system:
+
+- `ui/theme/FocusTheme.kt` — "Deep Orbit" palette (obsidian navy surfaces,
+  cyan/indigo/violet/magenta accents, crisp ice-white type) and
+  `FocusLockTheme` (dark ColorScheme, custom typography/shapes).
+- `ui/FocusComponents.kt` — shared premium primitives:
+  - `NebulaBackground` (aurora glows + engineering grid + starfield),
+  - `FocusCard` (gradient border, glass gradient, accent glow),
+  - `PremiumButton` / `PremiumPillButton` / `PremiumIconButton`
+    (gradient fills, glossy top, luminous rim, glow, press-scale),
+  - `FocusDialog` (custom dialog with icon header and action row replaces
+    every stock `AlertDialog`),
+  - `FocusTextField` (styled outlined fields),
+  - `TimerHud` (tick-ring HUD with progress arc + auto-scaled digits),
+    `ActiveCountdownHud` (live countdown for a running session),
+  - glyphs (`LockGlyph`, `AppsBlockGlyph`, `GearGlyph`, `BackGlyph`,
+    `ChevronGlyph`, `CheckGlyph`, `ClockGlyph`, `StatusBadge`).
+- Front page: new circular HUD timer (ticks + progress arc), wrapping
+  preset chips (15m/30m/1h/2h/4h/Custom) in a `FlowRow` so every chip stays
+  visible, and two premium orb buttons (Phone Lock / App Lock) with
+  press-squash, pulse glow and active "LOCKED" state.
+- Custom timer dialog: live total preview + quick chips + premium fields.
+- All settings pages (Permissions, Numbers, Apps, Options, History, About,
+  Language) use `FocusCard`, status badges instead of ✅/❌, premium pill
+  actions and the shared dialog.
+- App icon redone: adaptive `ic_launcher_bg` (deep navy + aurora + grid),
+  `ic_launcher_fg` (hex core + neon padlock + orbital arcs), matching
+  `ic_launcher_mono`, new `ic_focus` for the QS tile, and a new
+  `ic_brand_mark` used in-app.
 
 ## Build
 
 ```bash
 ./gradlew assembleDebug        # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # minified, resource-shrunk (~2.4 MB), installable
 ```
 
 minSdk 31 (Android 12), targetSdk 36, Kotlin + Jetpack Compose (Material 3).
@@ -66,7 +105,12 @@ FocusLock therefore hides apps the real ways it can:
   (accessibility service), from any launch route — icon, search, recent, link;
 - FocusLock itself does the same to itself during an app block;
 - FocusLock's own launcher icon is genuinely removed during a session
-  (its activity component is disabled; re-enabled when the timer ends);
+  (its `<activity-alias>` drawer entry is runtime-disabled, and the alias is
+  manifest-default-disabled so Android 10+ does **not** inject its synthetic
+  "hidden app" icon; the activity itself stays enabled so the notification,
+  the accessibility jump and the in-app uninstall gate keep working; the
+  launcher's icon cache is nudged so the drawer drops it immediately).
+  Re-enabled explicitly when the timer ends;
 - notifications from blocked apps are cancelled on arrival;
 - Back / Home / Recents keys are swallowed during a full lockdown.
 
@@ -111,9 +155,91 @@ keyguard control. The Settings card shows whether you are in this tier.
   is used.
 - Process killed mid-session: state is in SharedPreferences and every
   component re-engages idempotently from it.
-- After a full lockdown ends naturally, Focus's own launcher icon stays
-  hidden for 5 more minutes (the peak-frustration window) and returns
-  automatically — including across a reboot.
+- **App Lock khatam** → icon **turant** wapas, tap par app khulti hai (App info
+  page nahi). Koi 5-minute window app block par nahi khulti.
+- **Full phone lock khatam** → icon **turant hide** ho jata hai aur poore
+  **5 minute** chhupa rehta hai (frustration window, taaki gusse me app delete
+  na ho), phir khud wapas aa jata hai. Window reboot ke paar bhi chalti hai aur
+  teen independent triggers se khatam hoti hai.
+
+### Own-icon hiding across brands (v1.29)
+
+**Why v1.28 failed on modern Android (root cause).** Since Android 10,
+`LauncherAppsService.getLauncherActivities()` injects a **synthetic hidden-app
+entry** whenever a package has no runtime-enabled `MAIN/LAUNCHER` component but
+still declares a manifest-default-enabled one and requests any permission. The
+entry is drawn with the app's own icon/label and opens App info when tapped
+(`hasDefaultEnableLauncherActivity()` reads `ActivityInfo.enabled`, which comes
+from the manifest's `android:enabled`, **not** from
+`setComponentEnabledSetting()`). v1.28 declared the alias
+`android:enabled="true"`, so runtime-disabling it just swapped the real icon
+for the synthetic one: the FocusLock icon stayed visible for the whole session
+on ColorOS/MIUI/One UI/Pixel and tapping it opened App info.
+
+**The fix (v1.29).** The alias is now declared `android:enabled="false"` in
+the manifest, so `hasDefaultEnableLauncherActivity()` is false and **no
+synthetic entry is ever generated**. From then on runtime state genuinely
+controls the icon: "visible" is an explicit `COMPONENT_ENABLED_STATE_ENABLED`
+(also when the state is still `DEFAULT`, which now means hidden), "hidden" is
+`DISABLED`/`DISABLED_USER`.
+
+- the `<activity-alias>` (`com.focuslock.app.ui.LauncherAlias`) carries the
+  only `MAIN/LAUNCHER` filter; `MainActivity` is filter-less and always
+  re-enabled, so notification taps, the accessibility jump and the in-app
+  uninstall gate work while the icon is gone (repairs installs ≤ v1.25 that
+  disabled the activity itself);
+- hiding disables the alias and verifies the write (`DISABLED`, then
+  `DISABLED_USER`, then read-back); the *resolved* launcher list
+  (`queryIntentActivities`) is the source of truth, not the state we wrote;
+- after a real change the current HOME app's background process is nudged
+  (`KILL_BACKGROUND_PROCESSES`, normal permission) so MIUI/HyperOS, One UI,
+  ColorOS/realme UI, OxygenOS, Funtouch and Pixel Launcher rebuild the drawer
+  at once — the HOME app is enumerated, none is hard-coded;
+- pinned home-screen shortcuts are disabled through `ShortcutManager` (the one
+  home icon an app is allowed to touch itself) and re-enabled on release;
+- the state converges within 5 s while something must stay hidden, and is
+  force-written once a minute (accessibility heartbeat + foreground ticker);
+- release writes explicit `ENABLED` for the alias (plus repairs MainActivity)
+  and re-nudges the launcher even when the state already looks right;
+- `MY_PACKAGE_REPLACED` (`PackageReplacedReceiver`) re-asserts the icon and
+  re-arms the timers right after an app update, because updates cancel
+  alarms/jobs and an old install's `DEFAULT` alias state becomes disabled with
+  the new manifest;
+- the 5-minute window ends via **three independent triggers** — the exact
+  alarm, a persisted `JobScheduler` backstop (survives process death and needs
+  no exact-alarm permission) and the accessibility heartbeat (every 5 s) — so
+  a dropped MIUI/HyperOS or ColorOS alarm, or a frozen shield service, cannot
+  leave the icon hidden forever. Every trigger runs the same idempotent
+  handler and re-arms itself if it fires early;
+- the window deadline is clamped to 5 minutes on write and on read, so a
+  corrupt preference or a wall-clock jump cannot keep the app invisible for
+  hours;
+- Settings → Permissions → Diagnostics shows the icon state, the remaining
+  window, a "hide for 4 s" test button and a **"restore icon now"** escape
+  hatch for an OEM that misbehaves.
+
+**Fresh-install note.** Because the manifest declares no default-enabled
+launcher entry (that is exactly what defeats the synthetic icon), a brand-new
+install has no drawer icon until the app process runs once. Start it once via
+Settings → Accessibility (enable FocusLock Shield), the Quick Settings tile,
+or a reboot — the process then writes explicit `ENABLED` and the icon appears.
+Installs updated from v1.28 get this automatically via
+`PackageReplacedReceiver`. From then on show/hide works normally.
+
+### APK size (v1.27)
+
+The debug build is large by design (Compose tooling, no shrinking). The
+shipping variant is R8-minified with resource shrinking:
+
+```bash
+./gradlew assembleRelease   # APK: app/build/outputs/apk/release/app-release.apk
+```
+
+| Variant | Size |
+|---|---|
+| `debug` | ~30 MB |
+| `release` (R8 + shrink) | **~2.4 MB** |
+
 
 ## Brand compatibility
 
@@ -129,9 +255,12 @@ where brands differ are handled per-brand with safe fallbacks:
   "Allow restricted settings" (noted in-app) before Accessibility /
   notification access can be granted.
 - **Launcher icon cache** (some launchers keep showing a disabled app's
-  icon until restart): the app verifies the real system state and
-  Settings → Permissions → Diagnostics shows it ("hidden" = system-level
-  hide is active even if a cached icon is still drawn).
+  icon until restart): the app hides a manifest-default-disabled
+  `<activity-alias>` (which also suppresses Android 10+'s synthetic
+  "hidden app" entry), verifies the resolved launcher list, and nudges the
+  current HOME app's background process so the drawer rebuilds. Settings →
+  Permissions → Diagnostics shows the real state plus a 4-second hide test,
+  so the behavior can be checked on any brand without starting a lock.
 - **Exact alarms / battery killers**: exact-timing row + battery
   exemption guidance; every timer is triple-backed (exact alarm,
   foreground-service ticker, boot re-engagement).
@@ -192,6 +321,7 @@ app/src/main/java/com/focuslock/app/
   lockdown/    Store (all persisted state), SessionManager (state machine)
   service/     ShieldAccessibilityService, LockdownService (foreground ticker),
                CallScreeningServiceImpl, NotificationListenerImpl
-  receiver/    ReleaseReceiver (exact alarm), BootReceiver
+  receiver/    ReleaseReceiver (exact alarm), BootReceiver,
+               PackageReplacedReceiver (self-heal after app update)
   admin/       FocusLockAdmin (device admin)
 ```

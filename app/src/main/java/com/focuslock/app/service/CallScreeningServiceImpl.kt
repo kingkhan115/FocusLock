@@ -33,26 +33,17 @@ class CallScreeningServiceImpl : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
         val response = CallResponse.Builder()
         val session = Store.session.value
-
-        if (session == null) {
-            setBlocking(response, false)
-            respondToCall(details, response.build())
-            return
-        }
-
         val number = normalizeNumber(details.handle?.schemeSpecificPart)
         val incoming = details.callDirection == Call.Details.DIRECTION_INCOMING
 
-        val allowed = when {
-            // Short codes (112, 100, 108 …) are emergency services: never block.
-            number != null && number.length <= 5 -> true
-
-            incoming -> number != null && number in whitelistNumbers()
-
-            else -> !Store.blockOutgoing.value ||
-                number == null ||
-                number in whitelistNumbers()
-        }
+        // Shared decision logic (also unit-tested in CallScreeningRulesTest).
+        val allowed = CallScreeningRules.isAllowed(
+            session,
+            incoming,
+            number,
+            CallScreeningRules.whitelistNumbers(Store.whitelist.value),
+            Store.blockOutgoing.value
+        )
 
         setBlocking(response, !allowed)
         respondToCall(details, response.build())
@@ -72,7 +63,4 @@ class CallScreeningServiceImpl : CallScreeningService() {
             }
         }
     }
-
-    private fun whitelistNumbers(): Set<String> =
-        Store.whitelist.value.mapNotNull { normalizeNumber(it.number) }.toSet()
 }

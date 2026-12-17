@@ -14,17 +14,23 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
@@ -35,23 +41,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,6 +73,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +82,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -94,6 +96,7 @@ import com.focuslock.app.lockdown.Store
 import com.focuslock.app.lockdown.WhitelistEntry
 import com.focuslock.app.lockdown.normalizeNumber
 import com.focuslock.app.service.LockdownService
+import com.focuslock.app.ui.theme.FocusColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -137,9 +140,9 @@ private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(FocusColors.Deep)
     ) {
-        // Same nebula starfield as the front page, behind every settings page.
+        // Deep-space aurora + grid backdrop behind every settings page.
         NebulaBackground(Modifier.fillMaxSize())
         Scaffold(
             containerColor = Color.Transparent,
@@ -149,76 +152,61 @@ private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .background(
-                            Brush.horizontalGradient(
+                            Brush.verticalGradient(
                                 listOf(
-                                    Color(0xFF6D28D9),
-                                    Color(0xFF7C3AED),
-                                    Color(0xFFC026D3)
+                                    Color(0xFF111D37).copy(alpha = 0.97f),
+                                    Color(0xFF0A1324).copy(alpha = 0.94f)
                                 )
                             )
                         )
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    TopAppBar(
-                        title = {
-                            Text(title, style = MaterialTheme.typography.titleLarge)
-                        },
-                        navigationIcon = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PremiumIconButton(
+                            onClick = onBack,
+                            size = 44.dp,
+                            accent = FocusColors.Cyan
+                        ) {
+                            BackGlyph(Modifier.size(20.dp), Color.White)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = FocusColors.TextPrimary
+                            )
                             Box(
-                                modifier = Modifier
-                                    .padding(start = 10.dp)
-                                    .size(44.dp)
-                                    .shadow(
-                                        elevation = 10.dp,
-                                        shape = CircleShape,
-                                        ambientColor = Color(0xFFC026D3).copy(alpha = 0.55f),
-                                        spotColor = Color(0xFFC026D3).copy(alpha = 0.55f)
-                                    )
-                                    .clip(CircleShape)
+                                Modifier
+                                    .padding(top = 4.dp)
+                                    .width(32.dp)
+                                    .height(2.5.dp)
+                                    .clip(RoundedCornerShape(50))
                                     .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                MaterialTheme.colorScheme.primary,
-                                                MaterialTheme.colorScheme.secondary
-                                            )
+                                        Brush.horizontalGradient(
+                                            listOf(FocusColors.Cyan, FocusColors.Violet)
                                         )
                                     )
-                                    .border(
-                                        1.5.dp,
-                                        Color.White.copy(alpha = 0.5f),
-                                        CircleShape
+                            )
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        FocusColors.Cyan.copy(alpha = 0.45f),
+                                        Color.Transparent
                                     )
-                                    .clickable { onBack() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 5.dp)
-                                        .fillMaxWidth(0.6f)
-                                        .height(13.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.4f),
-                                                    Color.Transparent
-                                                )
-                                            )
-                                        )
                                 )
-                                Text(
-                                    "←",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            titleContentColor = Color.White,
-                            navigationIconContentColor = Color.White
-                        )
+                            )
                     )
                 }
             }
@@ -228,8 +216,8 @@ private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable
                     .padding(padding)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 content()
             }
@@ -261,54 +249,60 @@ private fun MainPage(onBack: () -> Unit, onSelect: (Page) -> Unit) {
 
     PageScaffold(stringResource(R.string.settings_title), onBack) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             CategoryRow(
                 glyph = SettingsGlyph.SHIELD,
                 title = stringResource(R.string.cat_permissions),
                 subtitle = stringResource(R.string.cat_permissions_count, enabledPerms),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.PERMISSIONS) }
             CategoryRow(
                 glyph = SettingsGlyph.PHONE,
                 title = stringResource(R.string.cat_numbers),
                 subtitle = stringResource(R.string.cat_numbers_count, whitelist.size),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.NUMBERS) }
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             CategoryRow(
                 glyph = SettingsGlyph.APPS,
                 title = stringResource(R.string.cat_appblock),
                 subtitle = stringResource(R.string.cat_appblock_count, blocked.size),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.APPS) }
             CategoryRow(
                 glyph = SettingsGlyph.GEAR,
                 title = stringResource(R.string.cat_options),
                 subtitle = stringResource(R.string.cat_options_sub),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.OPTIONS) }
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             CategoryRow(
                 glyph = SettingsGlyph.CLOCK,
                 title = stringResource(R.string.cat_history),
                 subtitle = stringResource(R.string.cat_history_count, history.size),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.HISTORY) }
             CategoryRow(
                 glyph = SettingsGlyph.INFO,
                 title = stringResource(R.string.cat_about),
                 subtitle = stringResource(R.string.cat_about_sub),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxHeight().weight(1f)
             ) { onSelect(Page.ABOUT) }
         }
         CategoryRow(
@@ -449,80 +443,123 @@ private fun CategoryRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    // Each category gets its own nebula orb colour (violet/cyan/magenta/…).
+    // Each category gets its own neon orb colour (cyan/sky/violet/…).
     val orb = when (glyph) {
-        SettingsGlyph.SHIELD -> Color(0xFF8B5CF6) to Color(0xFF4C1D95)
-        SettingsGlyph.PHONE -> Color(0xFF38BDF8) to Color(0xFF075985)
-        SettingsGlyph.APPS -> Color(0xFFE879F9) to Color(0xFF86198F)
-        SettingsGlyph.GEAR -> Color(0xFF818CF8) to Color(0xFF3730A3)
-        SettingsGlyph.CLOCK -> Color(0xFF2DD4BF) to Color(0xFF115E59)
+        SettingsGlyph.SHIELD -> Color(0xFF22D3EE) to Color(0xFF4338CA)
+        SettingsGlyph.PHONE -> Color(0xFF38BDF8) to Color(0xFF1D4ED8)
+        SettingsGlyph.APPS -> Color(0xFFC084FC) to Color(0xFF7C3AED)
+        SettingsGlyph.GEAR -> Color(0xFF818CF8) to Color(0xFF4338CA)
+        SettingsGlyph.CLOCK -> Color(0xFF2DD4BF) to Color(0xFF0F766E)
         SettingsGlyph.INFO -> Color(0xFFF472B6) to Color(0xFF9D174D)
-        SettingsGlyph.GLOBE -> Color(0xFFFB7185) to Color(0xFF9F1239)
+        SettingsGlyph.GLOBE -> Color(0xFF34D399) to Color(0xFF047857)
     }
-    Box(
+    val shape = RoundedCornerShape(24.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(90),
+        label = "categoryScale"
+    )
+    Column(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .shadow(
                 elevation = 12.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = orb.second.copy(alpha = 0.55f),
-                spotColor = orb.second.copy(alpha = 0.55f)
+                shape = shape,
+                clip = false,
+                ambientColor = orb.second.copy(alpha = 0.35f),
+                spotColor = orb.second.copy(alpha = 0.35f)
             )
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF2E1B5C), Color(0xFF170D2B))
+                    listOf(Color(0xFF16243F), Color(0xFF0A1325))
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
-            .clickable { onClick() }
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        orb.first.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.10f),
+                        orb.second.copy(alpha = 0.45f)
+                    )
+                ),
+                shape
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(16.dp)
     ) {
-        Column {
-            // 3D orb behind the emoji: radial sphere shading + gloss.
+        // 3D neon orb with the drawn glyph
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = orb.first.copy(alpha = 0.50f),
+                    spotColor = orb.first.copy(alpha = 0.50f)
+                )
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(orb.first, orb.second)))
+                .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            SettingsGlyphIcon(glyph, Modifier.size(23.dp), orb.second)
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(orb.first, orb.second))),
-                contentAlignment = Alignment.Center
-            ) {
-                SettingsGlyphIcon(glyph, Modifier.size(25.dp), orb.second)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 6.dp)
-                        .fillMaxWidth(0.6f)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.38f),
-                                    Color.Transparent
-                                )
-                            )
+                    .align(Alignment.TopCenter)
+                    .padding(top = 5.dp)
+                    .fillMaxWidth(0.55f)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)
                         )
+                    )
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = FocusColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FocusColors.TextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    "›",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                ChevronGlyph(Modifier.size(11.dp), FocusColors.TextSecondary)
             }
         }
     }
@@ -599,162 +636,274 @@ private fun PermissionsPage(onBack: () -> Unit) {
     @Suppress("UNUSED_EXPRESSION") tick
 
     PageScaffold(stringResource(R.string.cat_permissions), onBack) {
-        Text(
-            stringResource(R.string.perm_intro),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        PermissionRow(stringResource(R.string.perm_contacts), contactsOk, stringResource(R.string.action_grant)) {
-            permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-        }
-        PermissionRow(stringResource(R.string.perm_shield), shieldOk, stringResource(R.string.action_turn_on)) {
-            openSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        }
-        PermissionRow(stringResource(R.string.perm_call_detection), phoneStateOk, stringResource(R.string.action_grant)) {
-            permissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
-        }
-        PermissionRow(stringResource(R.string.perm_call_screening), screeningOk, stringResource(R.string.action_allow)) {
-            try {
-                val rm = context.getSystemService(android.app.role.RoleManager::class.java)
-                if (screeningAvailable && !screeningOk) {
-                    roleLauncher.launch(
-                        rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_SCREENING)
-                    )
-                }
-            } catch (_: Exception) {
-            }
-        }
-        PermissionRow(stringResource(R.string.perm_notif_access), listenerOk, stringResource(R.string.action_open)) {
-            openSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        }
-        PermissionRow(stringResource(R.string.perm_notif_countdown), notifOk, stringResource(R.string.action_allow)) {
-            if (Build.VERSION.SDK_INT >= 33) {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openAppNotificationSettings(context)
-            }
-        }
-        PermissionRow(stringResource(R.string.perm_battery), batteryOk, stringResource(R.string.action_allow)) {
-            requestBatteryExemption(context)
-        }
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val exactOk = alarmManager.canScheduleExactAlarms()
-        PermissionRow(
-            stringResource(R.string.perm_exact_title), exactOk,
-            stringResource(R.string.action_open)
-        ) {
-            try {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:${context.packageName}")
-                    )
-                )
-            } catch (_: Exception) {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${context.packageName}")
-                    )
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.perm_autostart_title),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    stringResource(R.string.perm_autostart_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = { openAutostartSettings(context) }) {
-                Text(stringResource(R.string.action_open))
-            }
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleMedium)
-
         val shieldSeen by Store.shieldSeenAt.collectAsState()
         val shieldAlive by Store.shieldAliveNow.collectAsState()
         val lockSeen by Store.lockScreenSeenAt.collectAsState()
         val lastBlockedPkg by Store.lastBlockedPkg.collectAsState()
         val lastBlockedAt by Store.lastBlockedAt.collectAsState()
+        val postLockUntil by Store.postLockHideUntil.collectAsState()
+        val crashLog = remember { FocusLockApp.readLog(context) }
         val now = System.currentTimeMillis()
-        DiagnosticRow(
-            stringResource(R.string.diag_heartbeat),
-            when {
-                shieldAlive -> stringResource(R.string.diag_alive_now)
-                shieldSeen > 0 && now - shieldSeen < 15_000L ->
-                    stringResource(R.string.diag_alive_at, timeLabel(shieldSeen))
-                shieldSeen > 0 ->
-                    stringResource(R.string.diag_dead_since, timeLabel(shieldSeen))
-                else -> stringResource(R.string.diag_never)
-            }
-        )
-        DiagnosticRow(
-            stringResource(R.string.diag_setting_vs_running),
-            when {
-                shieldAlive -> stringResource(R.string.diag_enabled_running)
-                shieldOk -> stringResource(R.string.diag_enabled_not_running)
-                else -> stringResource(R.string.diag_not_enabled)
-            }
-        )
-        DiagnosticRow(
-            stringResource(R.string.diag_lock_shown),
-            if (lockSeen > 0) timeLabel(lockSeen)
-            else stringResource(R.string.diag_never_shown)
-        )
-        DiagnosticRow(
-            stringResource(R.string.diag_last_blocked),
-            if (lastBlockedPkg.isNotEmpty() && lastBlockedAt > 0)
-                stringResource(
-                    R.string.diag_last_blocked_value,
-                    lastBlockedPkg, timeLabel(lastBlockedAt)
-                )
-            else stringResource(R.string.diag_none_yet)
-        )
-        DiagnosticRow(
-            stringResource(R.string.diag_icon_label),
-            stringResource(
-                if (SessionManager.ownIconHidden(context)) R.string.diag_icon_hidden
-                else R.string.diag_icon_visible
-            )
-        )
 
-        if (!shieldOk || !shieldAlive) {
-            Spacer(Modifier.height(4.dp))
-            Button(
-                onClick = { openSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.perm_open_accessibility)) }
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            padding = 16.dp
+        ) {
+            Text(
+                stringResource(R.string.perm_intro),
+                style = MaterialTheme.typography.bodySmall,
+                color = FocusColors.TextSecondary
+            )
+            Spacer(Modifier.height(6.dp))
+            PermissionRow(stringResource(R.string.perm_contacts), contactsOk, stringResource(R.string.action_grant)) {
+                permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_shield), shieldOk, stringResource(R.string.action_turn_on)) {
+                openSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_call_detection), phoneStateOk, stringResource(R.string.action_grant)) {
+                permissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_call_screening), screeningOk, stringResource(R.string.action_allow)) {
+                try {
+                    val rm = context.getSystemService(android.app.role.RoleManager::class.java)
+                    if (screeningAvailable && !screeningOk) {
+                        roleLauncher.launch(
+                            rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_SCREENING)
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_notif_access), listenerOk, stringResource(R.string.action_open)) {
+                openSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_notif_countdown), notifOk, stringResource(R.string.action_allow)) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openAppNotificationSettings(context)
+                }
+            }
+            SoftDivider()
+            PermissionRow(stringResource(R.string.perm_battery), batteryOk, stringResource(R.string.action_allow)) {
+                requestBatteryExemption(context)
+            }
+            SoftDivider()
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val exactOk = alarmManager.canScheduleExactAlarms()
+            PermissionRow(
+                stringResource(R.string.perm_exact_title), exactOk,
+                stringResource(R.string.action_open)
+            ) {
+                try {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                } catch (_: Exception) {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                }
+            }
         }
 
-        val crashLog = remember { FocusLockApp.readLog(context) }
-        if (crashLog.isNotBlank()) {
-            HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Sky,
+            accentEnd = FocusColors.Indigo,
+            padding = 16.dp
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.diag_error_log), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = {
-                    FocusLockApp.clearLog(context)
-                }) { Text(stringResource(R.string.diag_clear)) }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.perm_autostart_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = FocusColors.TextPrimary
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.perm_autostart_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FocusColors.TextSecondary
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                PremiumPillButton(
+                    text = stringResource(R.string.action_open),
+                    onClick = { openAutostartSettings(context) },
+                    accent = FocusColors.Sky
+                )
             }
-            Text(
-                crashLog,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.error
+        }
+
+        if (!shieldOk || !shieldAlive) {
+            PremiumButton(
+                text = stringResource(R.string.perm_open_accessibility),
+                onClick = { openSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+                modifier = Modifier.fillMaxWidth(),
+                style = PremiumButtonStyle.Primary
             )
+        }
+
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Violet,
+            accentEnd = FocusColors.Cyan,
+            padding = 16.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FocusColors.Violet.copy(alpha = 0.14f))
+                        .border(
+                            1.dp,
+                            FocusColors.Violet.copy(alpha = 0.38f),
+                            RoundedCornerShape(12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ClockGlyph(Modifier.size(19.dp), FocusColors.Violet)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.diag_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FocusColors.TextPrimary
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            DiagnosticRow(
+                stringResource(R.string.diag_heartbeat),
+                when {
+                    shieldAlive -> stringResource(R.string.diag_alive_now)
+                    shieldSeen > 0 && now - shieldSeen < 15_000L ->
+                        stringResource(R.string.diag_alive_at, timeLabel(shieldSeen))
+                    shieldSeen > 0 ->
+                        stringResource(R.string.diag_dead_since, timeLabel(shieldSeen))
+                    else -> stringResource(R.string.diag_never)
+                }
+            )
+            SoftDivider()
+            DiagnosticRow(
+                stringResource(R.string.diag_setting_vs_running),
+                when {
+                    shieldAlive -> stringResource(R.string.diag_enabled_running)
+                    shieldOk -> stringResource(R.string.diag_enabled_not_running)
+                    else -> stringResource(R.string.diag_not_enabled)
+                }
+            )
+            SoftDivider()
+            DiagnosticRow(
+                stringResource(R.string.diag_lock_shown),
+                if (lockSeen > 0) timeLabel(lockSeen)
+                else stringResource(R.string.diag_never_shown)
+            )
+            SoftDivider()
+            DiagnosticRow(
+                stringResource(R.string.diag_last_blocked),
+                if (lastBlockedPkg.isNotEmpty() && lastBlockedAt > 0)
+                    stringResource(
+                        R.string.diag_last_blocked_value,
+                        lastBlockedPkg, timeLabel(lastBlockedAt)
+                    )
+                else stringResource(R.string.diag_none_yet)
+            )
+            SoftDivider()
+            DiagnosticRow(
+                stringResource(R.string.diag_icon_label),
+                stringResource(
+                    if (SessionManager.ownIconHidden(context)) R.string.diag_icon_hidden
+                    else R.string.diag_icon_visible
+                )
+            )
+            SoftDivider()
+            DiagnosticRow(
+                stringResource(R.string.diag_icon_window),
+                if (postLockUntil > now) {
+                    stringResource(
+                        R.string.diag_icon_window_left,
+                        LockdownService.formatDuration(postLockUntil - now)
+                    )
+                } else {
+                    stringResource(R.string.diag_icon_window_off)
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // On-demand proof: hides the drawer entry for 4 s and puts it back.
+                PremiumPillButton(
+                    text = stringResource(R.string.diag_icon_test),
+                    onClick = { SessionManager.testIconHide(context) },
+                    modifier = Modifier.weight(1f),
+                    accent = FocusColors.Cyan
+                )
+                // Escape hatch: always bring the icon back if a window gets stuck.
+                PremiumPillButton(
+                    text = stringResource(R.string.diag_icon_restore),
+                    onClick = { SessionManager.forceShowIconNow(context) },
+                    modifier = Modifier.weight(1f),
+                    accent = FocusColors.Emerald
+                )
+            }
+        }
+
+        if (crashLog.isNotBlank()) {
+            FocusCard(
+                modifier = Modifier.fillMaxWidth(),
+                accent = FocusColors.Rose,
+                accentEnd = FocusColors.Red,
+                padding = 16.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.diag_error_log),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FocusColors.TextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PremiumPillButton(
+                        text = stringResource(R.string.diag_clear),
+                        onClick = { FocusLockApp.clearLog(context) },
+                        accent = FocusColors.Rose,
+                        danger = true
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    crashLog,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = FocusColors.Rose
+                )
+            }
         }
     }
 }
@@ -763,24 +912,42 @@ private fun timeLabel(ms: Long): String =
     SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))
 
 @Composable
+private fun SoftDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 2.dp),
+        color = Color.White.copy(alpha = 0.06f)
+    )
+}
+
+@Composable
 private fun PermissionRow(label: String, ok: Boolean, action: String, onAction: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (ok) "✅" else "❌", modifier = Modifier.width(30.dp))
+        StatusBadge(ok, Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
+            color = FocusColors.TextPrimary,
             modifier = Modifier.weight(1f)
         )
         if (!ok && action != "n/a") {
-            TextButton(onClick = onAction) { Text(action) }
+            Spacer(Modifier.width(8.dp))
+            PremiumPillButton(
+                text = action,
+                onClick = onAction,
+                accent = FocusColors.Cyan
+            )
         } else if (ok) {
+            Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.state_on),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.labelMedium,
+                color = FocusColors.Emerald
             )
         }
     }
@@ -789,18 +956,24 @@ private fun PermissionRow(label: String, ok: Boolean, action: String, onAction: 
 @Composable
 private fun DiagnosticRow(label: String, value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
+            color = FocusColors.TextPrimary,
             modifier = Modifier.weight(1f)
         )
+        Spacer(Modifier.width(10.dp))
         Text(
             value,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = FocusColors.TextSecondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -832,83 +1005,169 @@ private fun NumbersPage(onBack: () -> Unit) {
     }
 
     PageScaffold(stringResource(R.string.numbers_title), onBack) {
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.numbers_whitelist), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.weight(1f))
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = if (ready) FocusColors.Emerald else FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            padding = 16.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.numbers_whitelist),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FocusColors.TextPrimary
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (ready) stringResource(R.string.numbers_ready_note)
+                        else stringResource(
+                            R.string.numbers_need_note,
+                            SessionManager.requiredWhitelistSize
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FocusColors.TextSecondary
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                StatusBadge(ready, Modifier.size(26.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+            GlowPanel(
+                modifier = Modifier.fillMaxWidth(),
+                accent = if (ready) FocusColors.Emerald else FocusColors.Cyan,
+                padding = 12.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.numbers_whitelist),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = FocusColors.TextSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
                     Text(
                         stringResource(
                             R.string.numbers_count_fmt,
                             whitelist.size, SessionManager.requiredWhitelistSize
                         ),
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (ready) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.error
+                        color = if (ready) FocusColors.Emerald else FocusColors.Amber
                     )
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (whitelist.isEmpty()) {
                 Text(
-                    if (ready) stringResource(R.string.numbers_ready_note)
-                    else stringResource(
-                        R.string.numbers_need_note,
-                        SessionManager.requiredWhitelistSize
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.numbers_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FocusColors.TextSecondary
                 )
-                Spacer(Modifier.height(8.dp))
-                if (whitelist.isEmpty()) {
-                    Text(
-                        stringResource(R.string.numbers_none),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            whitelist.forEachIndexed { index, entry ->
+                if (index > 0) SoftDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(FocusColors.Emerald.copy(alpha = 0.14f))
+                            .border(
+                                1.dp,
+                                FocusColors.Emerald.copy(alpha = 0.38f),
+                                RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SettingsGlyphIcon(
+                            SettingsGlyph.PHONE,
+                            Modifier.size(18.dp),
+                            FocusColors.Emerald
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            entry.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FocusColors.TextPrimary
+                        )
+                        Text(
+                            entry.number,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FocusColors.TextSecondary
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    PremiumPillButton(
+                        text = stringResource(R.string.action_remove),
+                        onClick = {
+                            Store.saveWhitelist(whitelist.filterNot { it == entry })
+                        },
+                        accent = FocusColors.Rose,
+                        danger = true
                     )
                 }
-                whitelist.forEach { entry ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(entry.name, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                entry.number,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = {
-                            Store.saveWhitelist(whitelist.filterNot { it == entry })
-                        }) { Text(stringResource(R.string.action_remove)) }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PremiumPillButton(
+                    text = stringResource(R.string.numbers_add_contact),
+                    onClick = {
                         if (ContextCompat.checkSelfPermission(
                                 context, Manifest.permission.READ_CONTACTS
                             ) == PackageManager.PERMISSION_GRANTED
                         ) contactLauncher.launch(null)
                         else permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                    }) { Text(stringResource(R.string.numbers_add_contact)) }
-                    OutlinedButton(onClick = { manualAddOpen = true }) { Text(stringResource(R.string.numbers_add_manual)) }
-                }
+                    },
+                    modifier = Modifier.weight(1f),
+                    accent = FocusColors.Cyan,
+                    filled = true
+                )
+                PremiumPillButton(
+                    text = stringResource(R.string.numbers_add_manual),
+                    onClick = { manualAddOpen = true },
+                    modifier = Modifier.weight(1f),
+                    accent = FocusColors.Violet,
+                    filledStyle = PremiumButtonStyle.Violet
+                )
             }
         }
         Text(
             stringResource(R.string.numbers_footer),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = FocusColors.TextSecondary
         )
     }
 
     message?.let { msg ->
-        AlertDialog(
+        FocusDialog(
             onDismissRequest = { message = null },
-            title = { Text("Focus") },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(android.R.string.ok)) } }
-        )
+            title = "Focus",
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { message = null }
+        ) {
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.TextSecondary
+            )
+        }
     }
 
     if (manualAddOpen) {
@@ -954,60 +1213,154 @@ private fun AppsPage(onBack: () -> Unit) {
     }
 
     PageScaffold(stringResource(R.string.apps_settings_title), onBack) {
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.apps_mode_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(
-                        if (isOwner) R.string.apps_desc_do else R.string.apps_desc_no_do
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Violet,
+            accentEnd = FocusColors.Magenta,
+            padding = 16.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(FocusColors.Violet.copy(alpha = 0.16f))
+                        .border(
+                            1.dp,
+                            FocusColors.Violet.copy(alpha = 0.42f),
+                            RoundedCornerShape(13.dp)
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(stringResource(R.string.apps_count_fmt, blocked.size), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { pickerOpen = true }) { Text(stringResource(R.string.appblock_choose_apps)) }
+                    SettingsGlyphIcon(SettingsGlyph.APPS, Modifier.size(20.dp), FocusColors.Violet)
                 }
-                TimerPresetsRow(
-                    selectedMs = blockTimerMs,
-                    onSelect = { blockTimerMs = it },
-                    onCustom = { customTimerOpen = true }
-                )
-                Spacer(Modifier.height(8.dp))
-                val ready = blocked.isNotEmpty() && shieldOn && session == null
-                Button(
-                    onClick = { confirmBlock = true },
-                    enabled = ready,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        when {
-                            session != null -> stringResource(R.string.apps_button_running)
-                            blocked.isEmpty() -> stringResource(R.string.appblock_start_choose)
-                            !shieldOn -> stringResource(R.string.apps_button_shield_first)
-                            else -> stringResource(R.string.apps_button_start)
-                        }
+                        stringResource(R.string.apps_mode_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FocusColors.TextPrimary
+                    )
+                    Text(
+                        stringResource(
+                            if (isOwner) R.string.apps_desc_do else R.string.apps_desc_no_do
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FocusColors.TextSecondary
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.apps_count_fmt, blocked.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FocusColors.TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                PremiumPillButton(
+                    text = stringResource(R.string.appblock_choose_apps),
+                    onClick = { pickerOpen = true },
+                    accent = FocusColors.Violet,
+                    filled = true,
+                    filledStyle = PremiumButtonStyle.Violet
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            GlowPanel(
+                modifier = Modifier.fillMaxWidth(),
+                accent = FocusColors.Cyan,
+                padding = 12.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.appblock_hide_for),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = FocusColors.TextSecondary,
+                            letterSpacing = 1.4.sp
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            LockdownService.formatDuration(blockTimerMs),
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 28.sp,
+                            color = FocusColors.Cyan,
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(FocusColors.Cyan.copy(alpha = 0.12f))
+                            .border(
+                                1.dp,
+                                FocusColors.Cyan.copy(alpha = 0.40f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ClockGlyph(Modifier.size(19.dp), FocusColors.Cyan)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            TimerPresetsRow(
+                selectedMs = blockTimerMs,
+                onSelect = { blockTimerMs = it },
+                onCustom = { customTimerOpen = true }
+            )
+            Spacer(Modifier.height(12.dp))
+            val ready = blocked.isNotEmpty() && shieldOn && session == null
+            PremiumButton(
+                text = when {
+                    session != null -> stringResource(R.string.apps_button_running)
+                    blocked.isEmpty() -> stringResource(R.string.appblock_start_choose)
+                    !shieldOn -> stringResource(R.string.apps_button_shield_first)
+                    else -> stringResource(R.string.apps_button_start)
+                },
+                onClick = { confirmBlock = true },
+                enabled = ready,
+                modifier = Modifier.fillMaxWidth(),
+                style = PremiumButtonStyle.Violet,
+                height = 54.dp
+            )
         }
 
         if (blocked.isNotEmpty()) {
-            Card {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.apps_selected_title), style = MaterialTheme.typography.titleMedium)
-                    blocked.forEach { pkg ->
-                        Text(
-                            "· $pkg",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            FocusCard(
+                modifier = Modifier.fillMaxWidth(),
+                accent = FocusColors.Sky,
+                accentEnd = FocusColors.Indigo,
+                padding = 16.dp
+            ) {
+                Text(
+                    stringResource(R.string.apps_selected_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FocusColors.TextPrimary
+                )
+                Spacer(Modifier.height(8.dp))
+                blocked.sorted().forEachIndexed { index, pkg ->
+                    if (index > 0) SoftDivider()
+                    Text(
+                        "· $pkg",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = FocusColors.TextSecondary,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                 }
             }
         }
@@ -1042,37 +1395,79 @@ private fun AppsPage(onBack: () -> Unit) {
     }
 
     if (confirmBlock) {
-        AlertDialog(
+        FocusDialog(
             onDismissRequest = { confirmBlock = false },
-            title = { Text(stringResource(R.string.appblock_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.appblock_confirm_body,
-                        blocked.size,
-                        LockdownService.formatDuration(blockTimerMs)
-                    )
+            title = stringResource(R.string.appblock_confirm_title),
+            accent = FocusColors.Violet,
+            accentEnd = FocusColors.Cyan,
+            icon = {
+                LockGlyph(
+                    Modifier.size(22.dp),
+                    tint = FocusColors.Violet,
+                    holeColor = Color(0xFF12061F)
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmBlock = false
-                    SessionManager.start(
-                        context, Mode.APPBLOCK, blockTimerMs, blocked + context.packageName
-                    )?.let { message = it }
-                }) { Text(stringResource(R.string.dialog_start)) }
+            confirmText = stringResource(R.string.dialog_start),
+            onConfirm = {
+                confirmBlock = false
+                SessionManager.start(
+                    context, Mode.APPBLOCK, blockTimerMs, blocked + context.packageName
+                )?.let { message = it }
             },
-            dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text(stringResource(android.R.string.cancel)) } }
-        )
+            dismissText = stringResource(android.R.string.cancel),
+            onDismiss = { confirmBlock = false }
+        ) {
+            Text(
+                stringResource(
+                    R.string.appblock_confirm_body,
+                    blocked.size,
+                    LockdownService.formatDuration(blockTimerMs)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.TextSecondary
+            )
+            GlowPanel(
+                modifier = Modifier.fillMaxWidth(),
+                accent = FocusColors.Violet,
+                padding = 12.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.appblock_hide_for),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = FocusColors.TextSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        LockdownService.formatDuration(blockTimerMs),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = FocusColors.Violet
+                    )
+                }
+            }
+        }
     }
 
     message?.let { msg ->
-        AlertDialog(
+        FocusDialog(
             onDismissRequest = { message = null },
-            title = { Text("Focus") },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(android.R.string.ok)) } }
-        )
+            title = "Focus",
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { message = null }
+        ) {
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.TextSecondary
+            )
+        }
     }
 }
 
@@ -1099,23 +1494,34 @@ private fun LanguagePage(onBack: () -> Unit) {
         Text(
             stringResource(R.string.language_note),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = FocusColors.TextSecondary
         )
-        options.forEach { (code, label) ->
+        options.forEachIndexed { index, (code, label) ->
             val selected = current == code
+            val shape = RoundedCornerShape(18.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(shape)
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                        else MaterialTheme.colorScheme.surfaceContainerLow
+                        if (selected) {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    FocusColors.Cyan.copy(alpha = 0.22f),
+                                    FocusColors.Indigo.copy(alpha = 0.16f)
+                                )
+                            )
+                        } else {
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF13203A), Color(0xFF0B1428))
+                            )
+                        }
                     )
                     .border(
                         1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else Color.White.copy(alpha = 0.08f),
-                        RoundedCornerShape(16.dp)
+                        if (selected) FocusColors.Cyan.copy(alpha = 0.65f)
+                        else Color.White.copy(alpha = 0.10f),
+                        shape
                     )
                     .clickable {
                         if (code != current) {
@@ -1123,20 +1529,45 @@ private fun LanguagePage(onBack: () -> Unit) {
                             activity?.recreate()
                         }
                     }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) FocusColors.Cyan.copy(alpha = 0.20f)
+                            else Color.White.copy(alpha = 0.05f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        (index + 1).toString().padStart(2, '0'),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (selected) FocusColors.Cyan else FocusColors.TextMuted
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Text(
                     label,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) FocusColors.TextPrimary else FocusColors.TextSecondary,
                     modifier = Modifier.weight(1f)
                 )
                 if (selected) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(FocusColors.Cyan.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CheckGlyph(Modifier.size(13.dp), FocusColors.Cyan)
+                    }
                 }
             }
         }
@@ -1150,55 +1581,84 @@ private fun OptionsPage(onBack: () -> Unit) {
     val isOwner = SessionManager.isDeviceOwner(context)
 
     PageScaffold(stringResource(R.string.options_title), onBack) {
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.options_outgoing_title),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            stringResource(R.string.options_outgoing_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = blockOutgoing,
-                        onCheckedChange = { Store.saveBlockOutgoing(it) }
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            padding = 16.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.options_outgoing_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FocusColors.TextPrimary
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.options_outgoing_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FocusColors.TextSecondary
                     )
                 }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = blockOutgoing,
+                    onCheckedChange = { Store.saveBlockOutgoing(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = FocusColors.Cyan,
+                        checkedBorderColor = FocusColors.Cyan,
+                        uncheckedThumbColor = FocusColors.TextSecondary,
+                        uncheckedTrackColor = Color(0xFF17243D),
+                        uncheckedBorderColor = FocusColors.Outline
+                    )
+                )
             }
         }
 
-        Card {
-            Column(Modifier.padding(16.dp)) {
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = if (isOwner) FocusColors.Emerald else FocusColors.Amber,
+            accentEnd = if (isOwner) FocusColors.Cyan else FocusColors.Orange,
+            padding = 16.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusBadge(isOwner, Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
                 Text(
                     stringResource(
                         if (isOwner) R.string.options_do_on_title
                         else R.string.options_do_off_title
                     ),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FocusColors.TextPrimary
                 )
-                Text(
-                    stringResource(
-                        if (isOwner) R.string.options_do_on_body
-                        else R.string.options_do_off_body
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!isOwner) {
-                    Spacer(Modifier.height(6.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(
+                    if (isOwner) R.string.options_do_on_body
+                    else R.string.options_do_off_body
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = FocusColors.TextSecondary
+            )
+            if (!isOwner) {
+                Spacer(Modifier.height(10.dp))
+                GlowPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    accent = FocusColors.Amber,
+                    padding = 12.dp
+                ) {
                     Text(
                         "adb shell dpm set-device-owner com.focuslock.app/.admin.FocusLockAdmin",
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary
+                        color = FocusColors.Amber
                     )
                 }
             }
@@ -1208,7 +1668,7 @@ private fun OptionsPage(onBack: () -> Unit) {
     }
 }
 
-/** Big 3D nebula button shared by onboarding + settings (gradient, gloss border, glow). */
+/** Legacy name kept for compatibility: delegates to the new premium button. */
 @Composable
 fun NebulaGradientButton(
     text: String,
@@ -1218,37 +1678,17 @@ fun NebulaGradientButton(
     muted: Boolean = false,
     onClick: () -> Unit
 ) {
-    val colors = when {
-        !enabled -> listOf(Color(0xFF504868), Color(0xFF372F4D))
-        danger -> listOf(Color(0xFFEC4899), Color(0xFFBE123C))
-        muted -> listOf(Color(0xFF372064), Color(0xFF241447))
-        else -> listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary
-        )
-    }
-    Box(
-        modifier = modifier
-            .height(52.dp)
-            .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(50),
-                ambientColor = colors.first().copy(alpha = 0.5f),
-                spotColor = colors.first().copy(alpha = 0.5f)
-            )
-            .clip(RoundedCornerShape(50))
-            .background(Brush.verticalGradient(colors))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(50))
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text,
-            color = Color.White.copy(alpha = if (enabled) 1f else 0.6f),
-            style = MaterialTheme.typography.titleMedium
-        )
-    }
+    PremiumButton(
+        text = text,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        style = when {
+            danger -> PremiumButtonStyle.Danger
+            muted -> PremiumButtonStyle.Muted
+            else -> PremiumButtonStyle.Primary
+        }
+    )
 }
 
 /**
@@ -1273,35 +1713,48 @@ private fun UninstallProtectionCard() {
         }
     }
 
-    Card {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.uninst_section_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (adminActive) "✅" else "❌", modifier = Modifier.width(30.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(
-                            if (adminActive) R.string.uninst_status_on
-                            else R.string.uninst_status_off
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        stringResource(R.string.uninst_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (!adminActive) {
-                    TextButton(onClick = { requestDeviceAdminProtection(context) }) {
-                        Text(stringResource(R.string.uninst_protect_btn))
-                    }
-                }
+    FocusCard(
+        modifier = Modifier.fillMaxWidth(),
+        accent = if (adminActive) FocusColors.Emerald else FocusColors.Indigo,
+        accentEnd = if (adminActive) FocusColors.Cyan else FocusColors.Violet,
+        padding = 16.dp
+    ) {
+        Text(
+            stringResource(R.string.uninst_section_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = FocusColors.TextPrimary
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusBadge(adminActive, Modifier.size(26.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(
+                        if (adminActive) R.string.uninst_status_on
+                        else R.string.uninst_status_off
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FocusColors.TextPrimary
+                )
+                Text(
+                    stringResource(R.string.uninst_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FocusColors.TextSecondary
+                )
             }
+        }
+        if (!adminActive) {
+            Spacer(Modifier.height(10.dp))
+            PremiumPillButton(
+                text = stringResource(R.string.uninst_protect_btn),
+                onClick = { requestDeviceAdminProtection(context) },
+                accent = FocusColors.Cyan,
+                filled = true
+            )
         }
     }
 }
@@ -1314,38 +1767,98 @@ private fun HistoryPage(onBack: () -> Unit) {
 
     PageScaffold(stringResource(R.string.history_title), onBack) {
         if (history.isEmpty()) {
-            Text(
-                stringResource(R.string.history_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        history.forEach { h ->
-            Card {
-                Column(Modifier.padding(14.dp)) {
+            GlowPanel(
+                modifier = Modifier.fillMaxWidth(),
+                accent = FocusColors.Indigo,
+                padding = 18.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(FocusColors.Indigo.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ClockGlyph(Modifier.size(23.dp), FocusColors.Indigo)
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        stringResource(
-                            if (h.mode == "FULL") R.string.history_mode_full
-                            else R.string.history_mode_block
-                        ),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    val fmt = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
-                    Text(
-                        stringResource(
-                            R.string.history_wanted_held,
-                            LockdownService.formatDuration(h.durationMs),
-                            LockdownService.formatDuration(h.heldMs)
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        fmt.format(Date(h.endedAt)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        stringResource(R.string.history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = FocusColors.TextSecondary,
+                        textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
+        val fmt = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+        history.forEach { h ->
+            val isFull = h.mode == "FULL"
+            val accent = if (isFull) FocusColors.Amber else FocusColors.Violet
+            FocusCard(
+                modifier = Modifier.fillMaxWidth(),
+                accent = accent,
+                accentEnd = if (isFull) FocusColors.Orange else FocusColors.Magenta,
+                padding = 15.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accent.copy(alpha = 0.15f))
+                            .border(
+                                1.dp,
+                                accent.copy(alpha = 0.42f),
+                                RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isFull) {
+                            LockGlyph(
+                                Modifier.size(19.dp),
+                                tint = accent,
+                                holeColor = Color(0xFF1A1205)
+                            )
+                        } else {
+                            AppsBlockGlyph(Modifier.size(19.dp), accent)
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(
+                                if (isFull) R.string.history_mode_full
+                                else R.string.history_mode_block
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = FocusColors.TextPrimary
+                        )
+                        Text(
+                            fmt.format(Date(h.endedAt)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FocusColors.TextMuted
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(
+                        R.string.history_wanted_held,
+                        LockdownService.formatDuration(h.durationMs),
+                        LockdownService.formatDuration(h.heldMs)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = FocusColors.TextSecondary
+                )
             }
         }
     }
@@ -1355,33 +1868,141 @@ private fun HistoryPage(onBack: () -> Unit) {
 
 @Composable
 private fun AboutPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val versionName = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                ?: "1.30"
+        } catch (_: Exception) {
+            "1.30"
+        }
+    }
     PageScaffold(stringResource(R.string.about_title), onBack) {
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.about_how_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.about_how_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Violet,
+            padding = 18.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF182A4E), Color(0xFF0A1325))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    FocusColors.Cyan.copy(alpha = 0.65f),
+                                    FocusColors.Violet.copy(alpha = 0.45f)
+                                )
+                            ),
+                            RoundedCornerShape(18.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BrandMark(Modifier.size(38.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Focus",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = FocusColors.TextPrimary
+                    )
+                    Text(
+                        "v$versionName · ${context.packageName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = FocusColors.TextSecondary
+                    )
+                }
             }
         }
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.about_privacy_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            padding = 16.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(FocusColors.Cyan.copy(alpha = 0.14f))
+                        .border(
+                            1.dp,
+                            FocusColors.Cyan.copy(alpha = 0.36f),
+                            RoundedCornerShape(11.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GearGlyph(Modifier.size(16.dp), FocusColors.Cyan)
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
-                    stringResource(R.string.about_privacy_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.about_how_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FocusColors.TextPrimary
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.about_how_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = FocusColors.TextSecondary
+            )
+        }
+        FocusCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Emerald,
+            accentEnd = FocusColors.Cyan,
+            padding = 16.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(FocusColors.Emerald.copy(alpha = 0.14f))
+                        .border(
+                            1.dp,
+                            FocusColors.Emerald.copy(alpha = 0.36f),
+                            RoundedCornerShape(11.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CheckGlyph(Modifier.size(17.dp), FocusColors.Emerald)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.about_privacy_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FocusColors.TextPrimary
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.about_privacy_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = FocusColors.TextSecondary
+            )
         }
         Text(
-            "Focus 1.8 · com.focuslock.app",
+            "Focus $versionName · ${context.packageName}",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = FocusColors.TextMuted,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -1421,52 +2042,55 @@ private fun ManualAddDialog(
     val errDuplicate = stringResource(R.string.err_number_duplicate)
     val fallbackName = stringResource(R.string.manual_name_fallback, existing.size + 1)
 
-    AlertDialog(
+    FocusDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.manual_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
-                    label = { Text(stringResource(R.string.manual_name_label)) },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = number,
-                    onValueChange = { number = it.filter { c -> c.isDigit() || c == '+' }.take(16) },
-                    label = { Text(stringResource(R.string.manual_number_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                )
-                error?.let {
-                    Text(
-                        it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+        title = stringResource(R.string.manual_title),
+        accent = FocusColors.Cyan,
+        accentEnd = FocusColors.Indigo,
+        icon = { SettingsGlyphIcon(SettingsGlyph.PHONE, Modifier.size(21.dp), FocusColors.Cyan) },
+        confirmText = stringResource(R.string.action_add),
+        onConfirm = {
+            val normalized = normalizeNumber(number)
+            when {
+                normalized == null || normalized.length < 6 ->
+                    error = errValid
+                normalized in existing ->
+                    error = errDuplicate
+                else -> onDone(
+                    WhitelistEntry(
+                        name = name.trim().ifEmpty { fallbackName },
+                        number = number.trim()
                     )
-                }
+                )
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                val normalized = normalizeNumber(number)
-                when {
-                    normalized == null || normalized.length < 6 ->
-                        error = errValid
-                    normalized in existing ->
-                        error = errDuplicate
-                    else -> onDone(
-                        WhitelistEntry(
-                            name = name.trim().ifEmpty { fallbackName },
-                            number = number.trim()
-                        )
-                    )
-                }
-            }) { Text(stringResource(R.string.action_add)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
-    )
+        dismissText = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss
+    ) {
+        FocusTextField(
+            value = name,
+            onValueChange = { name = it.take(40) },
+            label = stringResource(R.string.manual_name_label),
+            modifier = Modifier.fillMaxWidth()
+        )
+        FocusTextField(
+            value = number,
+            onValueChange = { v ->
+                number = v.filter { c -> c.isDigit() || c == '+' }.take(16)
+                error = null
+            },
+            label = stringResource(R.string.manual_number_label),
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Phone
+        )
+        error?.let {
+            Text(
+                it,
+                color = FocusColors.Rose,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }
 
 @Composable
@@ -1486,59 +2110,116 @@ internal fun AppPickerDialog(
         }
     }
 
-    AlertDialog(
+    FocusDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.picker_title)) },
-        text = {
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onQuickSocial) { Text(stringResource(R.string.picker_select_social)) }
-                    TextButton(onClick = onClear) { Text(stringResource(R.string.diag_clear)) }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.picker_search)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+        title = stringResource(R.string.picker_title),
+        accent = FocusColors.Violet,
+        accentEnd = FocusColors.Cyan,
+        icon = { AppsBlockGlyph(Modifier.size(21.dp), FocusColors.Violet) },
+        confirmText = stringResource(R.string.picker_done),
+        onConfirm = onDismiss
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PremiumPillButton(
+                text = stringResource(R.string.picker_select_social),
+                onClick = onQuickSocial,
+                modifier = Modifier.weight(1f),
+                accent = FocusColors.Violet,
+                filled = true,
+                filledStyle = PremiumButtonStyle.Violet
+            )
+            PremiumPillButton(
+                text = stringResource(R.string.diag_clear),
+                onClick = onClear,
+                accent = FocusColors.Rose,
+                danger = true
+            )
+        }
+        FocusTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = stringResource(R.string.picker_search),
+            modifier = Modifier.fillMaxWidth()
+        )
+        GlowPanel(
+            modifier = Modifier.fillMaxWidth(),
+            accent = FocusColors.Violet,
+            padding = 10.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.apps_count_fmt, selected.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FocusColors.TextSecondary,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.height(4.dp))
-                Column(
+                Text(
+                    stringResource(R.string.apps_selected_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FocusColors.Violet
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 340.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            filtered.forEach { app ->
+                val checked = app.pkg in selected
+                Row(
                     modifier = Modifier
-                        .heightIn(max = 340.dp)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (checked) FocusColors.Violet.copy(alpha = 0.12f)
+                            else Color.Transparent
+                        )
+                        .clickable { onToggle(app.pkg) }
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    filtered.forEach { app ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = app.pkg in selected,
-                                onCheckedChange = { onToggle(app.pkg) }
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(app.label, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    app.pkg,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    if (filtered.isEmpty()) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { onToggle(app.pkg) },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = FocusColors.Violet,
+                            checkmarkColor = Color.White,
+                            uncheckedColor = FocusColors.TextMuted
+                        )
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            stringResource(R.string.picker_no_match),
+                            app.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FocusColors.TextPrimary
+                        )
+                        Text(
+                            app.pkg,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = FocusColors.TextMuted
                         )
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_done)) } }
-    )
+            if (filtered.isEmpty()) {
+                Text(
+                    stringResource(R.string.picker_no_match),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FocusColors.TextSecondary,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            }
+        }
+    }
 }
 
 internal fun loadLaunchableApps(context: Context): List<AppOption> {

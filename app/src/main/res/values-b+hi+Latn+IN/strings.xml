@@ -218,6 +218,12 @@
     <string name="diag_icon_label">Focus launcher icon</string>
     <string name="diag_icon_hidden">chhupa hua hai</string>
     <string name="diag_icon_visible">dikh raha hai</string>
+    <string name="diag_icon_window">Lock ke baad</string>
+    <string name="diag_icon_window_off">band</string>
+    <string name="diag_icon_window_left">icon %1$s aur chhupa rahega</string>
+    <string name="diag_icon_test">Test: icon 4s ke liye chhupao</string>
+    <string name="diag_icon_restore">Abhi icon wapas lao</string>
+    <string name="shortcut_hidden_reason">Focus session chal raha hai</string>
     <string name="perm_autostart_title">Autostart / background allow</string>
     <string name="perm_autostart_note">Xiaomi, Oppo, Vivo jaise phones par Autostart + Background activity bhi allow karo taaki timer survive kare. Samsung sideload par: App info → ⋮ → Allow restricted settings (Shield + notifications ke liye).</string>
     <string name="perm_exact_title">Release ke liye exact timing</string>

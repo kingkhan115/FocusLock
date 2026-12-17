@@ -1,5 +1,13 @@
 package com.focuslock.app.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,22 +16,22 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,37 +54,39 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focuslock.app.R
 import com.focuslock.app.lockdown.Mode
 import com.focuslock.app.lockdown.SessionManager
 import com.focuslock.app.lockdown.Store
-import com.focuslock.app.R
 import com.focuslock.app.service.LockdownService
+import com.focuslock.app.ui.theme.FocusColors
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-// Nebula palette: deep-space violet / magenta galaxies.
-private val PHONE_LIGHT = Color(0xFFC4B5FD)
-private val PHONE_MID = Color(0xFF7C3AED)
-private val PHONE_DARK = Color(0xFF4C1D95)
+// Mode orb palettes (light, mid, dark) on the Deep Orbit theme.
+private val PHONE_LIGHT = Color(0xFFA5F3FC)
+private val PHONE_MID = Color(0xFF0EA5E9)
+private val PHONE_DARK = Color(0xFF1D4ED8)
 private val APP_LIGHT = Color(0xFFF0ABFC)
-private val APP_MID = Color(0xFFC026D3)
-private val APP_DARK = Color(0xFF701A75)
-private val LOCKED_LIGHT = Color(0xFFFDBA74)
-private val LOCKED_MID = Color(0xFFEA580C)
-private val LOCKED_DARK = Color(0xFF9A3412)
-private val DEAD_LIGHT = Color(0xFF7A7296)
-private val DEAD_MID = Color(0xFF504868)
-private val DEAD_DARK = Color(0xFF372F4D)
-private val LOCKED_TEXT = Color(0xFFFFA726)
+private val APP_MID = Color(0xFFA855F7)
+private val APP_DARK = Color(0xFF6B21A8)
+private val LOCKED_LIGHT = Color(0xFFFDE68A)
+private val LOCKED_MID = Color(0xFFF59E0B)
+private val LOCKED_DARK = Color(0xFFB45309)
+private val DEAD_LIGHT = Color(0xFF64748B)
+private val DEAD_MID = Color(0xFF3B4A63)
+private val DEAD_DARK = Color(0xFF1E293B)
 
 /**
- * Front page: one timer, two 3D round buttons, one gear.
- *  - left  → full phone lockdown (confirm dialog)
- *  - right → App Block panel (full feature set, see AppBlockScreen)
- *  - gear  → Settings
+ * Front page: brand lockup, circular HUD timer, timer presets, two premium
+ * orb buttons (Phone Lock / App Lock) and a gear for Settings.
  */
 @Composable
 fun HomeScreen(onOpenSettings: () -> Unit) {
@@ -130,188 +139,214 @@ private fun HomeContent(onOpenSettings: () -> Unit, onOpenAppBlock: () -> Unit) 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(FocusColors.Deep)
     ) {
         NebulaBackground(Modifier.fillMaxSize())
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(20.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
-            // -------------------------------------------------------- top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Focus",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = CircleShape,
-                            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                        )
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.secondary
-                                )
-                            )
-                        )
-                        .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                        .clickable { onOpenSettings() },
-                    contentAlignment = Alignment.Center
+            val compact = maxHeight < 640.dp
+            val baseRing = when {
+                compact -> 164.dp
+                maxHeight < 760.dp -> 196.dp
+                else -> 226.dp
+            }
+            val ringSize = minOf(baseRing, maxWidth * 0.68f)
+            val baseOrb = when {
+                compact -> 108.dp
+                maxHeight < 760.dp -> 120.dp
+                else -> 132.dp
+            }
+            val orbSize = minOf(baseOrb, (maxWidth - 16.dp) / 2f)
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // ------------------------------------------------------ top bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚙", fontSize = 22.sp, color = Color.White)
+                    BrandMark(Modifier.size(38.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            "FOCUS",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = FocusColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 4.5.sp
+                        )
+                        Box(
+                            Modifier
+                                .padding(top = 3.dp)
+                                .width(30.dp)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(FocusColors.Cyan, FocusColors.Violet)
+                                    )
+                                )
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    PremiumIconButton(
+                        onClick = onOpenSettings,
+                        size = 44.dp,
+                        accent = FocusColors.Cyan
+                    ) {
+                        GearGlyph(Modifier.size(19.dp), Color.White)
+                    }
                 }
-            }
 
-            // ----------------------------------------------- timer / status
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                if (idle) {
-                    Text(
-                        stringResource(R.string.home_focus_timer),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 3.sp
+                // ------------------------------------------- timer / status
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (idle) {
+                        TimerHud(
+                            modifier = Modifier.size(ringSize),
+                            label = stringResource(R.string.home_focus_timer),
+                            durationText = LockdownService.formatDuration(timerMs),
+                            progress = 1f,
+                            active = false,
+                            accent = FocusColors.Cyan,
+                            accentEnd = FocusColors.Indigo
+                        )
+                        Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
+                        TimerPresetsRow(
+                            selectedMs = timerMs,
+                            onSelect = { timerMs = it },
+                            onCustom = { customTimerOpen = true }
+                        )
+                        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                        StatusLine(
+                            shieldOk = shieldOk,
+                            shieldAlive = shieldAlive,
+                            phoneStateOk = phoneStateOk,
+                            numbersOk = numbersOk
+                        )
+                    } else {
+                        ActiveCountdownHud(
+                            modifier = Modifier.size(ringSize),
+                            mode = session?.mode
+                        )
+                        Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
+                        Text(
+                            stringResource(R.string.active_no_stop),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FocusColors.TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                // -------------------------------------------- the two orb buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RoundModeButton(
+                        modifier = Modifier.weight(1f),
+                        size = orbSize,
+                        light = PHONE_LIGHT, mid = PHONE_MID, dark = PHONE_DARK,
+                        label = stringResource(R.string.btn_phone_lock),
+                        glyph = Glyph.PHONE,
+                        ready = fullReady,
+                        active = session?.mode == Mode.FULL,
+                        onClick = { confirmFull = true }
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        LockdownService.formatDuration(timerMs),
-                        fontSize = 72.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    TimerPresetsRow(
-                        selectedMs = timerMs,
-                        onSelect = { timerMs = it },
-                        onCustom = { customTimerOpen = true }
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    StatusLine(
-                        shieldOk = shieldOk,
-                        shieldAlive = shieldAlive,
-                        phoneStateOk = phoneStateOk,
-                        numbersOk = numbersOk
-                    )
-                } else {
-                    Text(
-                        if (session?.mode == Mode.FULL) stringResource(R.string.active_full)
-                        else stringResource(R.string.active_block),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = LOCKED_TEXT,
-                        letterSpacing = 3.sp
-                    )
-                    SessionCountdownText()
-                    Text(
-                        stringResource(R.string.active_no_stop),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                    RoundModeButton(
+                        modifier = Modifier.weight(1f),
+                        size = orbSize,
+                        light = APP_LIGHT, mid = APP_MID, dark = APP_DARK,
+                        label = stringResource(R.string.btn_app_lock),
+                        glyph = Glyph.APPS,
+                        ready = appReady,
+                        active = session?.mode == Mode.APPBLOCK,
+                        onClick = onOpenAppBlock
                     )
                 }
-            }
 
-            // -------------------------------------------- the two 3D buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RoundModeButton(
-                    modifier = Modifier.weight(1f),
-                    light = PHONE_LIGHT, mid = PHONE_MID, dark = PHONE_DARK,
-                    label = stringResource(R.string.btn_phone_lock),
-                    glyph = Glyph.PHONE,
-                    ready = fullReady,
-                    active = session?.mode == Mode.FULL,
-                    onClick = { confirmFull = true }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when {
+                        !idle -> stringResource(R.string.home_hint_locked)
+                        !shieldOk -> stringResource(R.string.home_hint_shield_off)
+                        !shieldAlive -> stringResource(R.string.home_hint_shield_not_running)
+                        else -> stringResource(R.string.home_hint_ready)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (idle && (!shieldOk || !shieldAlive))
+                        FocusColors.Rose
+                    else FocusColors.TextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                RoundModeButton(
-                    modifier = Modifier.weight(1f),
-                    light = APP_LIGHT, mid = APP_MID, dark = APP_DARK,
-                    label = stringResource(R.string.btn_app_lock),
-                    glyph = Glyph.APPS,
-                    ready = appReady,
-                    active = session?.mode == Mode.APPBLOCK,
-                    onClick = onOpenAppBlock
-                )
+                Spacer(Modifier.height(4.dp))
             }
-
-            Spacer(Modifier.height(16.dp))
-            Text(
-                when {
-                    !idle -> stringResource(R.string.home_hint_locked)
-                    !shieldOk -> stringResource(R.string.home_hint_shield_off)
-                    !shieldAlive -> stringResource(
-                        R.string.home_hint_shield_not_running
-                    )
-                    else -> stringResource(R.string.home_hint_ready)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (idle && (!shieldOk || !shieldAlive))
-                    MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
         }
     }
 
     // ------------------------------------------------------------- dialogs
     message?.let { msg ->
-        AlertDialog(
+        FocusDialog(
             onDismissRequest = { message = null },
-            title = { Text("Focus") },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(android.R.string.ok)) } }
-        )
+            title = "Focus",
+            accent = FocusColors.Cyan,
+            accentEnd = FocusColors.Indigo,
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { message = null }
+        ) {
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.TextSecondary
+            )
+        }
     }
 
     if (confirmFull) {
-        AlertDialog(
+        FocusDialog(
             onDismissRequest = { confirmFull = false },
-            title = { Text(stringResource(R.string.home_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.home_confirm_body,
-                        LockdownService.formatDuration(timerMs),
-                        whitelist.size
-                    )
+            title = stringResource(R.string.home_confirm_title),
+            accent = FocusColors.Amber,
+            accentEnd = FocusColors.Orange,
+            icon = {
+                LockGlyph(
+                    Modifier.size(22.dp),
+                    tint = FocusColors.Amber,
+                    holeColor = Color(0xFF1A1205)
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmFull = false
-                    SessionManager.start(context, Mode.FULL, timerMs, emptySet())
-                        ?.let { message = it }
-                }) { Text(stringResource(R.string.dialog_start)) }
+            confirmText = stringResource(R.string.dialog_start),
+            onConfirm = {
+                confirmFull = false
+                SessionManager.start(context, Mode.FULL, timerMs, emptySet())
+                    ?.let { message = it }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmFull = false }) { Text(stringResource(android.R.string.cancel)) }
-            }
-        )
+            dismissText = stringResource(android.R.string.cancel),
+            onDismiss = { confirmFull = false }
+        ) {
+            Text(
+                stringResource(
+                    R.string.home_confirm_body,
+                    LockdownService.formatDuration(timerMs),
+                    whitelist.size
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = FocusColors.TextSecondary
+            )
+        }
     }
 
     if (customTimerOpen) {
@@ -347,79 +382,51 @@ private fun StatusLine(
         else -> stringResource(R.string.home_status_ready)
     }
     val error = !shieldOk || !shieldAlive
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = if (error) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-    )
-}
-
-// ------------------------------------------------------------- nebula bg
-
-/** Deep-space backdrop: violet/magenta/cyan nebula blobs + faint stars. */
-@Composable
-fun NebulaBackground(modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        // Nebula clouds
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF6D28D9).copy(alpha = 0.50f), Color.Transparent),
-                center = Offset(w * 0.10f, h * 0.02f), radius = w * 0.80f
-            ),
-            radius = w * 0.80f,
-            center = Offset(w * 0.10f, h * 0.02f)
+    val allReady = shieldOk && shieldAlive && phoneStateOk && numbersOk
+    val tone = when {
+        error -> FocusColors.Rose
+        allReady -> FocusColors.Emerald
+        else -> FocusColors.Amber
+    }
+    val chipShape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .clip(chipShape)
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, tone.copy(alpha = 0.28f), chipShape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(tone)
         )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFFC026D3).copy(alpha = 0.34f), Color.Transparent),
-                center = Offset(w * 0.98f, h * 0.88f), radius = w * 0.75f
-            ),
-            radius = w * 0.75f,
-            center = Offset(w * 0.98f, h * 0.88f)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (error) FocusColors.Rose else FocusColors.TextSecondary,
+            textAlign = TextAlign.Start,
+            lineHeight = 16.sp
         )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF0891B2).copy(alpha = 0.20f), Color.Transparent),
-                center = Offset(w * 0.88f, h * 0.14f), radius = w * 0.45f
-            ),
-            radius = w * 0.45f,
-            center = Offset(w * 0.88f, h * 0.14f)
-        )
-        // Stars: (x fraction, y fraction, alpha)
-        val stars = listOf(
-            Triple(0.07f, 0.30f, 0.8f), Triple(0.22f, 0.12f, 0.5f),
-            Triple(0.34f, 0.42f, 0.35f), Triple(0.55f, 0.08f, 0.65f),
-            Triple(0.68f, 0.30f, 0.4f), Triple(0.82f, 0.52f, 0.55f),
-            Triple(0.15f, 0.62f, 0.45f), Triple(0.45f, 0.70f, 0.3f),
-            Triple(0.62f, 0.58f, 0.5f), Triple(0.90f, 0.72f, 0.35f),
-            Triple(0.28f, 0.85f, 0.4f), Triple(0.75f, 0.90f, 0.45f)
-        )
-        stars.forEach { (x, y, a) ->
-            drawCircle(
-                color = Color.White.copy(alpha = a),
-                radius = w * 0.0016f,
-                center = Offset(w * x, h * y)
-            )
-        }
     }
 }
 
-// ------------------------------------------------------------- 3D buttons
+// ------------------------------------------------------------- mode orb buttons
 
 private enum class Glyph { PHONE, APPS }
 
 /**
- * Big round mode button with a 3D look: radial light-from-top-left gradient,
- * glossy highlight, bottom rim shadow, glowing drop shadow, and a press
- * squash. Grey-purple and inert until ready; orange while its session runs.
+ * Premium spherical mode button: glowing outer tick ring, radial-lit glass
+ * sphere, neon rim highlight, animated press squash and a glass label pill.
+ * Greyed until ready, amber while its session runs.
  */
 @Composable
 private fun RoundModeButton(
     modifier: Modifier,
+    size: Dp,
     light: Color,
     mid: Color,
     dark: Color,
@@ -429,6 +436,7 @@ private fun RoundModeButton(
     active: Boolean,
     onClick: () -> Unit
 ) {
+    val enabled = ready || active
     val (l, m, d) = when {
         active -> Triple(LOCKED_LIGHT, LOCKED_MID, LOCKED_DARK)
         ready -> Triple(light, mid, dark)
@@ -436,172 +444,202 @@ private fun RoundModeButton(
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && ready) 0.93f else 1f,
+        animationSpec = tween(110), label = "orbScale"
+    )
+    val transition = rememberInfiniteTransition(label = "orbPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orbPulseValue"
+    )
+    val glowBoost = if (active) 0.15f + 0.25f * pulse else 0f
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(136.dp)
+                .size(size)
                 .graphicsLayer {
-                    val s = if (pressed) 0.93f else 1f
-                    scaleX = s
-                    scaleY = s
+                    scaleX = scale
+                    scaleY = scale
                 }
                 .shadow(
-                    elevation = if (pressed) 6.dp else 18.dp,
+                    elevation = if (pressed && ready) 6.dp else 18.dp,
                     shape = CircleShape,
                     clip = false,
-                    ambientColor = m.copy(alpha = 0.55f),
-                    spotColor = m.copy(alpha = 0.55f)
+                    ambientColor = m.copy(alpha = 0.55f + glowBoost),
+                    spotColor = m.copy(alpha = 0.55f + glowBoost)
                 )
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
-                    enabled = ready || active,
+                    enabled = ready,
                     onClick = onClick
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // Sphere shading
             Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
+                val w = this.size.width
+                val cx = w / 2f
+                val cy = w / 2f
+                // Outer HUD tick ring
+                for (i in 0 until 48) {
+                    val a = (i * 7.5f - 90f) * PI / 180.0
+                    val major = i % 4 == 0
+                    val r1 = w * 0.452f
+                    val r2 = r1 + if (major) w * 0.034f else w * 0.017f
+                    val alpha = when {
+                        !enabled -> 0.10f
+                        major -> 0.45f
+                        else -> 0.18f
+                    }
+                    drawLine(
+                        color = Color.White.copy(alpha = alpha),
+                        start = Offset(cx + cos(a).toFloat() * r1, cy + sin(a).toFloat() * r1),
+                        end = Offset(cx + cos(a).toFloat() * r2, cy + sin(a).toFloat() * r2),
+                        strokeWidth = w * 0.008f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                val sphereR = w * 0.400f
+                // Sphere body
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(l, m, d),
-                        center = Offset(w * 0.36f, h * 0.28f),
-                        radius = w * 1.05f
+                        center = Offset(cx - sphereR * 0.35f, cy - sphereR * 0.40f),
+                        radius = sphereR * 2.05f
                     ),
-                    radius = w / 2f,
-                    center = Offset(w / 2f, h / 2f)
+                    radius = sphereR,
+                    center = Offset(cx, cy)
                 )
-                // Bottom rim (the dark crescent that sells the sphere)
+                // Neon rim
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.70f),
+                            l.copy(alpha = 0.35f),
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.70f)
+                        ),
+                        center = Offset(cx, cy)
+                    ),
+                    radius = sphereR - w * 0.012f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.014f)
+                )
+                // Bottom rim shadow crescent
                 drawArc(
-                    color = Color.Black.copy(alpha = 0.28f),
+                    color = Color.Black.copy(alpha = 0.30f),
                     startAngle = 25f,
                     sweepAngle = 130f,
                     useCenter = false,
-                    topLeft = Offset(w * 0.05f, h * 0.05f),
-                    size = Size(w * 0.90f, h * 0.90f),
-                    style = Stroke(width = w * 0.045f, cap = StrokeCap.Round)
+                    topLeft = Offset(cx - sphereR * 0.93f, cy - sphereR * 0.93f),
+                    size = Size(sphereR * 1.86f, sphereR * 1.86f),
+                    style = Stroke(width = w * 0.038f, cap = StrokeCap.Round)
                 )
-                // Rim light ring
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.30f),
-                    radius = w / 2f - 3f,
-                    center = Offset(w / 2f, h / 2f),
-                    style = Stroke(width = 3f)
+                // Top gloss arc
+                drawArc(
+                    color = Color.White.copy(alpha = 0.38f),
+                    startAngle = 200f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(cx - sphereR * 0.82f, cy - sphereR * 0.86f),
+                    size = Size(sphereR * 1.64f, sphereR * 1.64f),
+                    style = Stroke(width = w * 0.022f, cap = StrokeCap.Round)
                 )
             }
-            // Glossy highlight
+            if (active) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(R.string.btn_locked),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        Modifier
+                            .width(size * 0.22f)
+                            .height(2.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.65f))
+                    )
+                }
+            } else if (glyph == Glyph.PHONE) {
+                LockGlyph(
+                    modifier = Modifier.size(size * 0.36f),
+                    tint = if (ready) Color.White else Color(0xFFB6C3E0),
+                    holeColor = if (ready) m else Color(0xFF475569)
+                )
+            } else {
+                AppsBlockGlyph(
+                    modifier = Modifier.size(size * 0.36f),
+                    tint = if (ready) Color.White else Color(0xFFB6C3E0)
+                )
+            }
+            // Glass glossy window
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 12.dp)
-                    .fillMaxWidth(0.55f)
-                    .height(42.dp)
+                    .padding(top = size * 0.10f)
+                    .fillMaxWidth(0.42f)
+                    .height(size * 0.22f)
                     .clip(RoundedCornerShape(50))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.38f), Color.Transparent)
+                            listOf(
+                                Color.White.copy(alpha = if (enabled) 0.32f else 0.12f),
+                                Color.Transparent
+                            )
                         )
                     )
             )
-            if (active) {
-                Text(
-                    stringResource(R.string.btn_locked),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    letterSpacing = 3.sp
-                )
-            } else if (glyph == Glyph.PHONE) {
-                LockGlyph(
-                    modifier = Modifier.size(54.dp),
-                    tint = if (ready) Color.White else Color(0xFFD8D2EC),
-                    holeColor = m
-                )
-            } else {
-                AppsGlyph(
-                    modifier = Modifier.size(54.dp),
-                    tint = if (ready) Color.White else Color(0xFFD8D2EC)
-                )
-            }
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (ready || active) MaterialTheme.colorScheme.onBackground
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            lineHeight = 17.sp
-        )
-    }
-}
-
-/** Simple white padlock: shackle arc + body + keyhole punched in holeColor. */
-@Composable
-fun LockGlyph(modifier: Modifier, tint: Color, holeColor: Color) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round)
-        drawArc(
-            color = tint,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.24f, h * 0.10f),
-            size = Size(w * 0.52f, w * 0.52f),
-            style = stroke
-        )
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.16f, h * 0.40f),
-            size = Size(w * 0.68f, h * 0.50f),
-            cornerRadius = CornerRadius(w * 0.12f, w * 0.12f)
-        )
-        drawCircle(
-            color = holeColor,
-            radius = w * 0.075f,
-            center = Offset(w * 0.5f, h * 0.58f)
-        )
-        drawRect(
-            color = holeColor,
-            topLeft = Offset(w * 0.475f, h * 0.58f),
-            size = Size(w * 0.05f, h * 0.14f)
-        )
-    }
-}
-
-/** Four app squares with a slash across them = "apps blocked". */
-@Composable
-private fun AppsGlyph(modifier: Modifier, tint: Color) {
-    Canvas(modifier) {
-        val w = size.width
-        val cell = w * 0.34f
-        val gap = w * 0.10f
-        val r = CornerRadius(w * 0.08f, w * 0.08f)
-        val positions = listOf(
-            Offset(gap, gap),
-            Offset(w - gap - cell, gap),
-            Offset(gap, w - gap - cell),
-            Offset(w - gap - cell, w - gap - cell)
-        )
-        positions.forEach { p ->
-            drawRoundRect(
-                color = tint,
-                topLeft = p,
-                size = Size(cell, cell),
-                cornerRadius = r
+        // Glass label pill
+        val pillShape = RoundedCornerShape(50)
+        Box(
+            modifier = Modifier
+                .clip(pillShape)
+                .background(
+                    Brush.horizontalGradient(
+                        if (active) listOf(
+                            Color(0x99B45309),
+                            Color(0x997C2D12)
+                        ) else listOf(
+                            Color.White.copy(alpha = 0.08f),
+                            Color.White.copy(alpha = 0.03f)
+                        )
+                    )
+                )
+                .border(
+                    1.dp,
+                    if (active) FocusColors.Amber.copy(alpha = 0.60f)
+                    else Color.White.copy(alpha = 0.12f),
+                    pillShape
+                )
+                .padding(horizontal = 14.dp, vertical = 5.dp)
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = when {
+                    active -> Color(0xFFFFD7A1)
+                    ready -> FocusColors.TextPrimary
+                    else -> FocusColors.TextMuted
+                },
+                textAlign = TextAlign.Center,
+                lineHeight = 15.sp
             )
         }
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.16f, w * 0.16f),
-            end = Offset(w * 0.84f, w * 0.84f),
-            strokeWidth = w * 0.10f,
-            cap = StrokeCap.Round
-        )
     }
 }

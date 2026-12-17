@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +22,7 @@ import androidx.compose.runtime.setValue
 import com.focuslock.app.lockdown.Mode
 import com.focuslock.app.lockdown.SessionManager
 import com.focuslock.app.lockdown.Store
+import com.focuslock.app.ui.theme.FocusLockTheme
 import kotlinx.coroutines.delay
 
 /**
@@ -54,11 +54,9 @@ class MainActivity : ComponentActivity() {
         Store.init(this)
         if (Store.isExpired()) SessionManager.release(this, "startup")
 
-        // No live session: make sure an earlier crash could not leave our
-        // launcher icon hidden.
-        if (Store.session.value == null && !Store.isPostLockHidden()) {
-            SessionManager.showOwnLauncherIcon(this)
-        }
+        // No live session: put the drawer entry back (and clear a stale
+        // post-lock marker) — one idempotent pass for every entry route.
+        SessionManager.enforceIconState(this)
 
         // Self-hide: during an app block FocusLock itself is a blocked app,
         // so opening it by any route goes straight back home.
@@ -69,29 +67,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(
-                // Nebula theme: deep-space violet/magenta on near-black indigo.
-                colorScheme = darkColorScheme(
-                    primary = androidx.compose.ui.graphics.Color(0xFF8B5CF6),
-                    onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-                    secondary = androidx.compose.ui.graphics.Color(0xFFE879F9),
-                    onSecondary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-                    tertiary = androidx.compose.ui.graphics.Color(0xFF22D3EE),
-                    background = androidx.compose.ui.graphics.Color(0xFF0B0614),
-                    onBackground = androidx.compose.ui.graphics.Color(0xFFEDE9FE),
-                    surface = androidx.compose.ui.graphics.Color(0xFF170D2B),
-                    onSurface = androidx.compose.ui.graphics.Color(0xFFEDE9FE),
-                    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF26164A),
-                    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB9A8E3),
-                    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF120820),
-                    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF1D1038),
-                    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF241447),
-                    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF2C1A56),
-                    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF372064),
-                    error = androidx.compose.ui.graphics.Color(0xFFFF8A80),
-                    onError = androidx.compose.ui.graphics.Color(0xFF45000A)
-                )
-            ) {
+            FocusLockTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

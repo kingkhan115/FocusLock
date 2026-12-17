@@ -217,6 +217,12 @@
     <string name="diag_icon_label">Focus launcher icon</string>
     <string name="diag_icon_hidden">छिपा हुआ है</string>
     <string name="diag_icon_visible">दिख रहा है</string>
+    <string name="diag_icon_window">लॉक के बाद</string>
+    <string name="diag_icon_window_off">बंद</string>
+    <string name="diag_icon_window_left">आइकन %1$s और छिपा रहेगा</string>
+    <string name="diag_icon_test">टेस्ट: आइकन 4 सेकंड छिपाओ</string>
+    <string name="diag_icon_restore">अभी आइकन वापस लाओ</string>
+    <string name="shortcut_hidden_reason">Focus सेशन चल रहा है</string>
     <string name="perm_autostart_title">Autostart / background allow</string>
     <string name="perm_autostart_note">Xiaomi, Oppo, Vivo जैसे फोन पर Autostart + Background activity भी allow करें ताकि timer जीवित रहे। Samsung sideload पर: App info → ⋮ → Allow restricted settings (Shield + notifications के लिए)।</string>
     <string name="perm_exact_title">Release के लिए exact timing</string>

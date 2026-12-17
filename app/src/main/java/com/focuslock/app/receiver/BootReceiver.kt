@@ -16,7 +16,12 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         Store.init(context)
-        if (Store.session.value != null) SessionManager.ensureEngaged(context)
-        else if (Store.isPostLockHidden()) SessionManager.reschedulePostLockHide(context)
+        if (Store.session.value != null) {
+            SessionManager.ensureEngaged(context)
+        } else {
+            // Re-arms the post-lock window, or brings the icon back when the
+            // window ended while the phone was off.
+            SessionManager.reschedulePostLockHide(context)
+        }
     }
 }

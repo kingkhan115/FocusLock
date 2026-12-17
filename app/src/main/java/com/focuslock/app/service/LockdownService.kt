@@ -82,6 +82,7 @@ class LockdownService : Service() {
             tickerStarted = true
             scope.launch {
                 var lastReassert = 0L
+                var lastIconCheck = 0L
                 while (true) {
                     val s = Store.session.value
                     if (s == null) break
@@ -89,6 +90,19 @@ class LockdownService : Service() {
                     if (remaining <= 0L) {
                         SessionManager.release(applicationContext, "ticker")
                         break
+                    }
+                    // A session must keep Focus's own drawer entry off. Some
+                    // OEM package managers reset component state when the app
+                    // process is reshuffled, so re-assert it once a minute
+                    // (the shield heartbeat does the same from its side).
+                    val iconNow = android.os.SystemClock.elapsedRealtime()
+                    if (iconNow - lastIconCheck >= 60_000L) {
+                        lastIconCheck = iconNow
+                        try {
+                            SessionManager.reassertIcon(applicationContext, force = true)
+                        } catch (t: Throwable) {
+                            com.focuslock.app.FocusLockApp.logError("ticker-icon", t)
+                        }
                     }
                     // If anything stole the top from the lockdown screen
                     // (Home key with the shield dead, OEM bounce, crash),
